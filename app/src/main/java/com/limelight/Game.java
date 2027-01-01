@@ -2979,6 +2979,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 pointerSwiping = true;
                                 pendingDrag = false;
                                 synthClickPending = false;
+                                for (TouchContext tc : trackpadContextMap) {
+                                    if (tc instanceof TrackpadContext) {
+                                        ((TrackpadContext) tc).setSuppressButtons(true);
+                                    }
+                                }
                                 handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_DOWN, 1, 2);
                             }
                             return handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_MOVE, 1, 2);
@@ -2991,6 +2996,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                             pendingDrag = false;
                             synthClickPending = false;
                             handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_UP, 1, 2);
+                            for (TouchContext tc : trackpadContextMap) {
+                                if (tc instanceof TrackpadContext) {
+                                    ((TrackpadContext) tc).setSuppressButtons(false);
+                                }
+                            }
                             if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
                                 return true;
                             }
@@ -3092,6 +3102,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 // Mouse secondary or stylus primary is right click (stylus down is left click)
                 if ((changedButtons & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
                     if ((buttonState & (MotionEvent.BUTTON_SECONDARY | MotionEvent.BUTTON_STYLUS_PRIMARY)) != 0) {
+                        android.util.Log.i("HonorTP", "RIGHT_CLICK down src=" + eventSource + " act=" + event.getActionMasked() + " ptr=" + event.getPointerCount() + " cls=" + (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ? event.getClassification() : -1));
                         conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
                     }
                     else {

@@ -30,6 +30,11 @@ public class TrackpadContext implements TouchContext {
     private double velocityY = 0.0;
     private long lastMoveTime;
     private boolean isScrollTransitioning = false;
+    private boolean suppressButtons = false;
+
+    public void setSuppressButtons(boolean suppressButtons) {
+        this.suppressButtons = suppressButtons;
+    }
 
     private final NvConnection conn;
     private final int actionIndex;
@@ -208,7 +213,7 @@ public class TrackpadContext implements TouchContext {
                 isDblClickPending = true;
                 confirmedDrag = true;
             }
-        } else {
+        } else if (!suppressButtons) {
             if (pointerCount == 2 && !confirmedMove) {
                 conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_MIDDLE);
                 conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE);
@@ -271,7 +276,7 @@ public class TrackpadContext implements TouchContext {
                 confirmedDrag = false;
             }
         }
-        else if (isTap(eventTime)) {
+        else if (!suppressButtons && isTap(eventTime)) {
             conn.sendMouseButtonDown(buttonIndex);
             isClickPending = true;
 
