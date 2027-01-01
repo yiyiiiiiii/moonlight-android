@@ -177,8 +177,19 @@ public class StreamSettings extends AppCompatActivity {
 
         private void setValue(String preferenceKey, String value) {
             ListPreference pref = (ListPreference) findPreference(preferenceKey);
+            if (pref != null) {
+                pref.setValue(value);
+            }
+        }
 
-            pref.setValue(value);
+        private void removePrefSafely(PreferenceCategory category, String key) {
+            if (category == null) {
+                return;
+            }
+            Preference pref = category.findPreference(key);
+            if (pref != null) {
+                category.removePreference(pref);
+            }
         }
 
         private void appendPreferenceEntry(ListPreference pref, String newEntryName, String newEntryValue) {
@@ -195,6 +206,9 @@ public class StreamSettings extends AppCompatActivity {
 
         private void addNativeResolutionEntry(int nativeWidth, int nativeHeight, boolean insetsRemoved, boolean portrait, boolean is_custom) {
             ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING);
+            if (pref == null) {
+                return;
+            }
 
             String newName;
 
@@ -248,6 +262,9 @@ public class StreamSettings extends AppCompatActivity {
             }
 
             ListPreference pref = (ListPreference) findPreference(PreferenceConfiguration.FPS_PREF_STRING);
+            if (pref == null) {
+                return;
+            }
             String fpsValue = is_custom ? Float.toString(framerate) : Integer.toString(Math.round(framerate));
             String fpsName = (is_custom ? getResources().getString(R.string.resolution_prefix_custom) : getResources().getString(R.string.resolution_prefix_native)) +
                     " (" + fpsValue + " " + getResources().getString(R.string.fps_suffix_fps) + ")";
@@ -269,6 +286,9 @@ public class StreamSettings extends AppCompatActivity {
             int matchingCount = 0;
 
             ListPreference pref = (ListPreference) findPreference(preferenceKey);
+            if (pref == null) {
+                return;
+            }
 
             // Count the number of matching entries we'll be removing
             for (CharSequence seq : pref.getEntryValues()) {
@@ -355,17 +375,15 @@ public class StreamSettings extends AppCompatActivity {
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     getActivity().getPackageManager().hasSystemFeature("com.nvidia.feature.shield")) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_input_settings");
-                category.removePreference(findPreference("checkbox_absolute_mouse_mode"));
+                removePrefSafely((PreferenceCategory) findPreference("category_input_settings"),
+                        "checkbox_absolute_mouse_mode");
             }
 
             // Hide gamepad motion sensor option when running on OSes before Android 12.
             // Support for motion, LED, battery, and other extensions were introduced in S.
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_gamepad_settings");
-                category.removePreference(findPreference("checkbox_gamepad_motion_sensors"));
+                removePrefSafely((PreferenceCategory) findPreference("category_gamepad_settings"),
+                        "checkbox_gamepad_motion_sensors");
             }
 
             // Hide gamepad motion sensor fallback option if the device has no gyro or accelerometer
@@ -373,16 +391,16 @@ public class StreamSettings extends AppCompatActivity {
                     !activity.getPackageManager().hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE)) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_gamepad_settings");
-                category.removePreference(findPreference("checkbox_force_device_motion"));
-                category.removePreference(findPreference("checkbox_gamepad_motion_fallback"));
+                removePrefSafely(category, "checkbox_force_device_motion");
+                removePrefSafely(category, "checkbox_gamepad_motion_fallback");
             }
 
             // Hide USB driver options on devices without USB host support
             if (!pm.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
                 PreferenceCategory category =
                         (PreferenceCategory) findPreference("category_gamepad_settings");
-                category.removePreference(findPreference("checkbox_usb_bind_all"));
-                category.removePreference(findPreference("checkbox_usb_driver"));
+                removePrefSafely(category, "checkbox_usb_bind_all");
+                removePrefSafely(category, "checkbox_usb_driver");
             }
 
             // Remove PiP mode on devices pre-Oreo, where the feature is not available (some low RAM devices),
@@ -390,9 +408,8 @@ public class StreamSettings extends AppCompatActivity {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     !pm.hasSystemFeature("android.software.picture_in_picture") ||
                     pm.hasSystemFeature("com.amazon.software.fireos")) {
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_ui_settings");
-                category.removePreference(findPreference("checkbox_enable_pip"));
+                removePrefSafely((PreferenceCategory) findPreference("category_ui_settings"),
+                        "checkbox_enable_pip");
             }
 
             // Fire TV apps are not allowed to use WebViews or browsers, so hide the Help category
@@ -405,26 +422,18 @@ public class StreamSettings extends AppCompatActivity {
                     (PreferenceCategory) findPreference("category_gamepad_settings");
             // Remove the vibration options if the device can't vibrate
             if (!((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasVibrator()) {
-                category_gamepad_settings.removePreference(findPreference("checkbox_vibrate_fallback"));
-                category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
-                // The entire OSC category may have already been removed by the touchscreen check above
-                PreferenceCategory category = findPreference("category_onscreen_controls");
-                if (category != null) {
-                    category.removePreference(findPreference("checkbox_vibrate_osc"));
-                }
-                category = findPreference("category_special_key_layout");
-                if (category != null) {
-                    category.removePreference(findPreference("checkbox_vibrate_keyboard"));
-                }
-                category = findPreference("category_gamepad_settings");
-                if (category != null) {
-                    category.removePreference(findPreference("checkbox_enable_device_rumble"));
-                }
+                removePrefSafely(category_gamepad_settings, "checkbox_vibrate_fallback");
+                removePrefSafely(category_gamepad_settings, "seekbar_vibrate_fallback_strength");
+                removePrefSafely(category_gamepad_settings, "checkbox_enable_device_rumble");
+                removePrefSafely((PreferenceCategory) findPreference("category_onscreen_controls"),
+                        "checkbox_vibrate_osc");
+                removePrefSafely((PreferenceCategory) findPreference("category_special_key_layout"),
+                        "checkbox_vibrate_keyboard");
             }
             else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     !((Vibrator)getActivity().getSystemService(Context.VIBRATOR_SERVICE)).hasAmplitudeControl()) {
                 // Remove the vibration strength selector of the device doesn't have amplitude control
-                category_gamepad_settings.removePreference(findPreference("seekbar_vibrate_fallback_strength"));
+                removePrefSafely(category_gamepad_settings, "seekbar_vibrate_fallback_strength");
             }
 
             // Check custom resolution
@@ -617,7 +626,8 @@ public class StreamSettings extends AppCompatActivity {
 
             // Android L introduces the drop duplicate behavior of releaseOutputBuffer()
             // that the unlock FPS option relies on to not massively increase latency.
-            findPreference(PreferenceConfiguration.UNLOCK_FPS_STRING).setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+            Preference unlockFpsPref = findPreference(PreferenceConfiguration.UNLOCK_FPS_STRING);
+            if (unlockFpsPref != null) unlockFpsPref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
                     // HACK: We need to let the preference change succeed before reinitializing to ensure
@@ -632,9 +642,8 @@ public class StreamSettings extends AppCompatActivity {
             // Remove HDR preference for devices below Nougat
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
                 LimeLog.info("Excluding HDR toggle based on OS");
-                PreferenceCategory category =
-                        (PreferenceCategory) findPreference("category_video_settings");
-                category.removePreference(findPreference("checkbox_enable_hdr"));
+                removePrefSafely((PreferenceCategory) findPreference("category_video_settings"),
+                        "checkbox_enable_hdr");
             }
             else {
                 Display.HdrCapabilities hdrCaps = display.getHdrCapabilities();
@@ -653,24 +662,26 @@ public class StreamSettings extends AppCompatActivity {
 
                 if (!foundHdr10) {
                     LimeLog.info("Excluding HDR toggle based on display capabilities");
-                    PreferenceCategory category =
-                            (PreferenceCategory) findPreference("category_video_settings");
-                    category.removePreference(findPreference("checkbox_enable_hdr"));
+                    removePrefSafely((PreferenceCategory) findPreference("category_video_settings"),
+                            "checkbox_enable_hdr");
                 }
                 else if (PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) {
                     LimeLog.info("Disabling HDR toggle on old broken SHIELD TV firmware");
                     PreferenceCategory category =
                             (PreferenceCategory) findPreference("category_video_settings");
-                    CheckBoxPreference hdrPref = (CheckBoxPreference) category.findPreference("checkbox_enable_hdr");
-                    hdrPref.setEnabled(false);
-                    hdrPref.setChecked(false);
-                    hdrPref.setSummary("Update the firmware on your NVIDIA SHIELD Android TV to enable HDR");
+                    CheckBoxPreference hdrPref = category != null ? (CheckBoxPreference) category.findPreference("checkbox_enable_hdr") : null;
+                    if (hdrPref != null) {
+                        hdrPref.setEnabled(false);
+                        hdrPref.setChecked(false);
+                        hdrPref.setSummary("Update the firmware on your NVIDIA SHIELD Android TV to enable HDR");
+                    }
                 }
             }
 
             // Add a listener to the FPS and resolution preference
             // so the bitrate can be auto-adjusted
-            findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING).setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+            Preference resolutionPref = findPreference(PreferenceConfiguration.RESOLUTION_PREF_STRING);
+            if (resolutionPref != null) resolutionPref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
                     SharedPreferences prefs = getPrefs();
@@ -702,7 +713,8 @@ public class StreamSettings extends AppCompatActivity {
                     return true;
                 }
             });
-            findPreference(PreferenceConfiguration.FPS_PREF_STRING).setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+            Preference fpsPref = findPreference(PreferenceConfiguration.FPS_PREF_STRING);
+            if (fpsPref != null) fpsPref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
                     SharedPreferences prefs = getPrefs();
@@ -725,7 +737,8 @@ public class StreamSettings extends AppCompatActivity {
                 }
             });
 
-            findPreference("checkbox_enable_perf_logging").setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
+            Preference perfLoggingPref = findPreference("checkbox_enable_perf_logging");
+            if (perfLoggingPref != null) perfLoggingPref.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                 @Override
                 public boolean onPreferenceChange(Preference preference, Object newValue) {
                     Boolean loggingEnabled = (Boolean) newValue;

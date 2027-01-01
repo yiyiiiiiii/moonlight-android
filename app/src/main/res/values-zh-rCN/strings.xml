@@ -715,4 +715,11 @@
 
     <string name="title_checkbox_full_screen">启用全屏</string>
     <string name="summary_checkbox_full_screen">使用沉浸模式隐藏系统状态栏</string>
+
+    <string name="title_trackpad_flick_friction">滚动惯性</string>
+    <string name="summary_trackpad_flick_friction">抬手后继续滑动的衰减系数，数值越小停得越干脆（默认 86%）</string>
+    <string name="title_swap_ctrl_meta">左 Ctrl ↔ Command 对调</string>
+    <string name="summary_swap_ctrl_meta">串流 Mac 时用左下角 Ctrl+A/C/V 当作 Command+A/C/V（原 Win 键变为 Control）</string>
+    <string name="category_mac_minimal_audio">音频与剪贴板</string>
+    <string name="category_mac_minimal_ui">界面与诊断</string>
 </resources>

@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - honor-lumaxmic
+      - honor-minimal
 
 jobs:
   build:

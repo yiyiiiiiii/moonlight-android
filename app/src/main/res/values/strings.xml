@@ -743,4 +743,11 @@
 
     <string name="title_checkbox_full_screen">Enable Full Screen</string>
     <string name="summary_checkbox_full_screen">Hide system bars with immersive mode</string>
+
+    <string name="title_trackpad_flick_friction">Scroll Inertia</string>
+    <string name="summary_trackpad_flick_friction">Lower values stop faster after lifting fingers (default 86%)</string>
+    <string name="title_swap_ctrl_meta">Swap Left Ctrl and Command</string>
+    <string name="summary_swap_ctrl_meta">Use Ctrl+A/C/V as macOS Command+A/C/V while streaming</string>
+    <string name="category_mac_minimal_audio">Audio &amp; Clipboard</string>
+    <string name="category_mac_minimal_ui">Display &amp; Diagnostics</string>
 </resources>

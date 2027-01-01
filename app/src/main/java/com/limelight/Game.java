@@ -846,7 +846,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         // Initialize trackpad contexts
         for (int i = 0; i < trackpadContextMap.length; i++) {
-            trackpadContextMap[i] = new TrackpadContext(conn, i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            TrackpadContext tc = new TrackpadContext(conn, i, prefConfig.trackpadSwapAxis, prefConfig.trackpadSensitivityX, prefConfig.trackpadSensitivityY);
+            tc.setFlickFriction(prefConfig.trackpadFlickFriction);
+            trackpadContextMap[i] = tc;
         }
 
         if (Objects.equals(appUUID, NvApp.REMOTE_INPUT_UUID)) {
@@ -1929,7 +1931,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         if (androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT ||
                 androidKeyCode == KeyEvent.KEYCODE_CTRL_RIGHT) {
-            if (androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT && conn != null && grabbedInput) {
+            if (prefConfig.swapCtrlMeta && androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT && conn != null && grabbedInput) {
                 // Honor MagicPad keyboard: swap Left Ctrl -> Command (VK_LWIN) for Mac streaming
                 if (down) {
                     modifierFlags |= KeyboardPacket.MODIFIER_META;
@@ -1965,7 +1967,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         else if (androidKeyCode == KeyEvent.KEYCODE_META_LEFT ||
                 androidKeyCode == KeyEvent.KEYCODE_META_RIGHT) {
-            if (androidKeyCode == KeyEvent.KEYCODE_META_LEFT && conn != null && grabbedInput) {
+            if (prefConfig.swapCtrlMeta && androidKeyCode == KeyEvent.KEYCODE_META_LEFT && conn != null && grabbedInput) {
                 // Honor MagicPad keyboard: swap Left Meta -> Control (VK_LCONTROL) for Mac streaming
                 if (down) {
                     modifierFlags |= KeyboardPacket.MODIFIER_CTRL;
@@ -2075,13 +2077,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             modifier |= KeyboardPacket.MODIFIER_SHIFT;
         }
         if (event.isCtrlPressed()) {
-            // Left Ctrl is swapped to Command (Meta); only treat Ctrl as held if Right Ctrl is pressed
-            int metaState = event.getMetaState();
-            if ((metaState & KeyEvent.META_CTRL_LEFT_ON) != 0) {
-                modifier |= KeyboardPacket.MODIFIER_META;
-            }
-            if ((metaState & KeyEvent.META_CTRL_RIGHT_ON) != 0 ||
-                    (metaState & (KeyEvent.META_CTRL_LEFT_ON | KeyEvent.META_CTRL_RIGHT_ON)) == 0) {
+            if (prefConfig.swapCtrlMeta) {
+                // Left Ctrl is swapped to Command (Meta); only treat Ctrl as held if Right Ctrl is pressed
+                int metaState = event.getMetaState();
+                if ((metaState & KeyEvent.META_CTRL_LEFT_ON) != 0) {
+                    modifier |= KeyboardPacket.MODIFIER_META;
+                }
+                if ((metaState & KeyEvent.META_CTRL_RIGHT_ON) != 0 ||
+                        (metaState & (KeyEvent.META_CTRL_LEFT_ON | KeyEvent.META_CTRL_RIGHT_ON)) == 0) {
+                    modifier |= KeyboardPacket.MODIFIER_CTRL;
+                }
+            } else {
                 modifier |= KeyboardPacket.MODIFIER_CTRL;
             }
         }
@@ -2092,13 +2098,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
         if (event.isMetaPressed()) {
-            // Left Meta is swapped to Control (Ctrl); only treat Meta as held if Right Meta is pressed
-            int metaState = event.getMetaState();
-            if ((metaState & KeyEvent.META_META_LEFT_ON) != 0) {
-                modifier |= KeyboardPacket.MODIFIER_CTRL;
-            }
-            if ((metaState & KeyEvent.META_META_RIGHT_ON) != 0 ||
-                    (metaState & (KeyEvent.META_META_LEFT_ON | KeyEvent.META_META_RIGHT_ON)) == 0) {
+            if (prefConfig.swapCtrlMeta) {
+                // Left Meta is swapped to Control (Ctrl); only treat Meta as held if Right Meta is pressed
+                int metaState = event.getMetaState();
+                if ((metaState & KeyEvent.META_META_LEFT_ON) != 0) {
+                    modifier |= KeyboardPacket.MODIFIER_CTRL;
+                }
+                if ((metaState & KeyEvent.META_META_RIGHT_ON) != 0 ||
+                        (metaState & (KeyEvent.META_META_LEFT_ON | KeyEvent.META_META_RIGHT_ON)) == 0) {
+                    modifier |= KeyboardPacket.MODIFIER_META;
+                }
+            } else {
                 modifier |= KeyboardPacket.MODIFIER_META;
             }
         }

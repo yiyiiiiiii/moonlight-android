@@ -50,7 +50,12 @@ public class TrackpadContext implements TouchContext {
     private static final int SCROLL_SPEED_FACTOR_X = 1;
     private static final int SCROLL_SPEED_FACTOR_Y = 1;
     private static final double ACCELERATION_THRESHOLD = 8.0;
-    private static final double FLICK_FRICTION = 0.86;
+    private double flickFriction = 0.86;
+
+    public void setFlickFriction(int percent) {
+        double clamped = Math.max(50, Math.min(98, percent)) / 100.0;
+        this.flickFriction = clamped;
+    }
     // Unit: pixels/ms.
     private static final double FLICK_THRESHOLD = 0.8;
     private static final int MOMENTUM_FRAME_INTERVAL_MS = 10;
@@ -96,8 +101,8 @@ public class TrackpadContext implements TouchContext {
                 pendingDeltaY -= intDeltaY;
             }
 
-            velocityX *= FLICK_FRICTION;
-            velocityY *= FLICK_FRICTION;
+            velocityX *= flickFriction;
+            velocityY *= flickFriction;
 
             if (Math.sqrt(velocityX * velocityX + velocityY * velocityY) * MOMENTUM_FRAME_INTERVAL_MS < 0.5) {
                 isFlicking = false;
@@ -135,8 +140,8 @@ public class TrackpadContext implements TouchContext {
                 }
             }
 
-            velocityX *= FLICK_FRICTION;
-            velocityY *= FLICK_FRICTION;
+            velocityX *= flickFriction;
+            velocityY *= flickFriction;
 
             if (Math.sqrt(velocityX * velocityX + velocityY * velocityY) * MOMENTUM_FRAME_INTERVAL_MS < 0.5) {
                 isFlicking = false;
