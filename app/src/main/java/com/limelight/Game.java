@@ -10,6 +10,7 @@ import static com.limelight.utils.ServerHelper.getSecondaryDisplay;
 
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.audio.AndroidAudioRenderer;
+import com.limelight.binding.audio.LumaxMicStreamer;
 import com.limelight.binding.input.ControllerHandler;
 import com.limelight.binding.input.GameInputDevice;
 import com.limelight.binding.input.KeyboardTranslator;
@@ -285,6 +286,37 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean clipboardSyncRunning = false;
 
     private NvHTTP httpConn;
+    private LumaxMicStreamer lumaxMicStreamer;
+    private static final int REQ_CODE_LUMAX_MIC = 9480;
+
+    private void startLumaxMicIfPermitted() {
+        if (host == null || host.isEmpty()) {
+            return;
+        }
+        if (lumaxMicStreamer == null) {
+            lumaxMicStreamer = new LumaxMicStreamer(this);
+        }
+        if (lumaxMicStreamer.hasMicPermission()) {
+            lumaxMicStreamer.start(host, port + 12);
+        } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_CODE_LUMAX_MIC);
+        }
+    }
+
+    private void stopLumaxMic() {
+        if (lumaxMicStreamer != null) {
+            lumaxMicStreamer.stop();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_CODE_LUMAX_MIC && connected &&
+                grantResults.length > 0 && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startLumaxMicIfPermitted();
+        }
+    }
 
     public interface GameMenuCallbacks {
         void showMenu(GameInputDevice devic);
@@ -1738,6 +1770,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         // Destroy the capture provider
+        stopLumaxMic();
         inputCaptureProvider.destroy();
         streamContainer.onDestroy();
     }
@@ -2048,6 +2081,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return false;
         }
 
+        // Honor MagicPad keyboard voice key (scancode 230 / VOICE_INPUT) -> macOS Right Command (WeType voice hotkey)
+        if (event.getScanCode() == 230 && conn != null) {
+            if (event.getRepeatCount() == 0) {
+                conn.sendKeyboardInput((short) 0x5C, KeyboardPacket.KEY_DOWN, (byte) 0, (byte) 0);
+            }
+            return true;
+        }
+
         int deviceId = event.getDeviceId();
         if (prefConfig.ignoreSynthEvents && deviceId <= 0) {
             return false;
@@ -2137,6 +2178,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
+        }
+
+        // Honor MagicPad keyboard voice key (scancode 230 / VOICE_INPUT) -> macOS Right Command release
+        if (event.getScanCode() == 230 && conn != null) {
+            conn.sendKeyboardInput((short) 0x5C, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+            return true;
         }
 
         int deviceId = event.getDeviceId();
@@ -3573,6 +3620,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
                 // Stop processing controller input
+                stopLumaxMic();
                 controllerHandler.stop();
                 timerHandler.removeCallbacksAndMessages(null);
 
@@ -3707,6 +3755,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 // Sync local clipboard to host
                 handleFocusChange(true);
+
+                // Auto-start Lumax virtual microphone streaming (UDP port + 12, default 48001)
+                startLumaxMicIfPermitted();
 
                 // Ensure overlay toggle button visibility is properly set
                 setupOverlayToggleButton();
