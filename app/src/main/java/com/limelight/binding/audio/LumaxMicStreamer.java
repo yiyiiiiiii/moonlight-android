@@ -102,7 +102,7 @@ public class LumaxMicStreamer {
             int minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, CHANNEL_CONFIG, AUDIO_FORMAT);
             int recBufSize = Math.max(minBuf, FRAME_BYTES * 4);
             recorder = new AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     SAMPLE_RATE,
                     CHANNEL_CONFIG,
                     AUDIO_FORMAT,
@@ -145,6 +145,18 @@ public class LumaxMicStreamer {
                     }
                 }
                 if (!running.get()) break;
+
+                // Apply gentle +6 dB (2x) clamped gain for clearer far-field speech recognition
+                for (int i = 0; i + 1 < FRAME_BYTES; i += 2) {
+                    int lo = pcmBuf[i] & 0xFF;
+                    int hi = pcmBuf[i + 1]; // sign-extended
+                    int sample = (hi << 8) | lo;
+                    sample *= 2;
+                    if (sample > 32767) sample = 32767;
+                    else if (sample < -32768) sample = -32768;
+                    pcmBuf[i] = (byte) (sample & 0xFF);
+                    pcmBuf[i + 1] = (byte) ((sample >> 8) & 0xFF);
+                }
 
                 int inIdx = encoder.dequeueInputBuffer(10000);
                 if (inIdx >= 0) {

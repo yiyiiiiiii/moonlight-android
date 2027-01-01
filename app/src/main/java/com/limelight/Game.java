@@ -3006,76 +3006,54 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                             }
                         }
 
-                        // Press & Hold / Double-Tap & Hold for Selection or Drag & Drop
-                        double positionDelta = Math.sqrt(
-                                Math.pow(event.getX() - lastTouchDownX, 2) +
-                                        Math.pow(event.getY() - lastTouchDownY, 2)
-                        );
-
-                        if (synthClickPending &&
-                                event.getEventTime() - synthTouchDownTime >= prefConfig.trackpadDragDropThreshold) {
-                            if (positionDelta > 50) {
-                                pendingDrag = false;
-                            } else if (pendingDrag) {
-                                pendingDrag = false;
-                                isDragging = true;
-                                if (prefConfig.trackpadDragDropVibration) {
-                                    Vibrator vibrator = ((Vibrator) getSystemService(Context.VIBRATOR_SERVICE));
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                        vibrator.vibrate(VibrationEffect.createOneShot(20, 127));
-                                    } else {
-                                        vibrator.vibrate(20);
-                                    }
-                                }
-                                conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                                return true;
-                            }
-                        }
-
+                        // Local cursor mode on Android 17 touchpad:
+                        // Use real ACTION_BUTTON events for clicks/right-clicks/drags, avoid fragile HOVER synthetic clicks/drags.
                         switch (eventAction) {
                             case MotionEvent.ACTION_HOVER_MOVE:
                             case MotionEvent.ACTION_MOVE:
                                 updateMousePosition(view, event);
                                 return true;
                             case MotionEvent.ACTION_HOVER_EXIT:
+                            case MotionEvent.ACTION_HOVER_ENTER:
+                                pendingDrag = false;
+                                synthClickPending = false;
+                                return true;
                             case MotionEvent.ACTION_DOWN:
-                                pendingDrag = true;
-                                synthClickPending = true;
+                                pendingDrag = false;
+                                synthClickPending = (event.getButtonState() == 0);
                                 lastTouchDownX = event.getX();
                                 lastTouchDownY = event.getY();
                                 synthTouchDownTime = event.getEventTime();
                                 return true;
-                            case MotionEvent.ACTION_HOVER_ENTER:
                             case MotionEvent.ACTION_UP:
-                                if (synthClickPending) {
+                                if (synthClickPending && event.getButtonState() == 0) {
                                     long timeDiff = event.getEventTime() - synthTouchDownTime;
-
-                                    if (eventSource == 12290) {
-                                        // Special handle for DeX
-                                        // DeX reports button secondary when tapping with two fingers
-                                        // So there's no need to distinguish left/right click by time difference
-                                        if (timeDiff < 120) {
-                                            conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                                            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-                                        }
-                                    } else {
-                                        // Honor MagicPad / Android 17 trackpad: avoid phantom right-click synthesized from 20-120ms hover/scroll gaps
-                                        if (timeDiff < 220 && !pointerSwiping) {
-                                            conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                                            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-                                        }
-                                    }
-                                    if (isDragging) {
-                                        isDragging = false;
+                                    double tapDelta = Math.hypot(event.getX() - lastTouchDownX, event.getY() - lastTouchDownY);
+                                    if (timeDiff < 250 && tapDelta < 40) {
+                                        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
                                         conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
                                     }
-                                    pendingDrag = false;
-                                    synthClickPending = false;
                                 }
+                                if (isDragging) {
+                                    isDragging = false;
+                                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                                }
+                                pendingDrag = false;
+                                synthClickPending = false;
+                                return true;
+                            case MotionEvent.ACTION_CANCEL:
+                                if (isDragging) {
+                                    isDragging = false;
+                                    conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                                }
+                                pendingDrag = false;
+                                synthClickPending = false;
                                 return true;
                             case MotionEvent.ACTION_BUTTON_PRESS:
                             case MotionEvent.ACTION_BUTTON_RELEASE:
+                                pendingDrag = false;
                                 synthClickPending = false;
+                                break;
                             default:
                                 break;
                         }
