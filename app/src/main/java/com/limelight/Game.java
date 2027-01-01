@@ -2081,10 +2081,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return false;
         }
 
-        // Honor MagicPad keyboard voice key (scancode 230 / injected KEYCODE_SCROLL_LOCK) -> macOS Right Command (WeType voice hotkey)
+        // Honor MagicPad keyboard voice key (scancode 230 / injected KEYCODE_SCROLL_LOCK) -> macOS Right Option (WeType voice hotkey)
         if ((event.getScanCode() == 230 || event.getKeyCode() == KeyEvent.KEYCODE_SCROLL_LOCK) && conn != null) {
             if (event.getRepeatCount() == 0) {
-                conn.sendKeyboardInput((short) 0x5C, KeyboardPacket.KEY_DOWN, KeyboardPacket.MODIFIER_META, (byte) 0);
+                conn.sendKeyboardInput((short) 0xA5, KeyboardPacket.KEY_DOWN, KeyboardPacket.MODIFIER_ALT, (byte) 0);
             }
             return true;
         }
@@ -2180,9 +2180,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             return false;
         }
 
-        // Honor MagicPad keyboard voice key (scancode 230 / injected KEYCODE_SCROLL_LOCK) -> macOS Right Command release
+        // Honor MagicPad keyboard voice key (scancode 230 / injected KEYCODE_SCROLL_LOCK) -> macOS Right Option release
         if ((event.getScanCode() == 230 || event.getKeyCode() == KeyEvent.KEYCODE_SCROLL_LOCK) && conn != null) {
-            conn.sendKeyboardInput((short) 0x5C, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
+            conn.sendKeyboardInput((short) 0xA5, KeyboardPacket.KEY_UP, (byte) 0, (byte) 0);
             return true;
         }
 
