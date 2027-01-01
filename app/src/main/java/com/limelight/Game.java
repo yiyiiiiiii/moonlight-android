@@ -2982,12 +2982,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_DOWN, 1, 2);
                             }
                             return handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_MOVE, 1, 2);
-                        } else if (pointerSwiping && eventAction == MotionEvent.ACTION_UP) {
+                        } else if (pointerSwiping && (eventAction == MotionEvent.ACTION_UP ||
+                                eventAction == MotionEvent.ACTION_CANCEL ||
+                                eventAction == MotionEvent.ACTION_DOWN ||
+                                eventAction == MotionEvent.ACTION_HOVER_MOVE ||
+                                eventAction == MotionEvent.ACTION_HOVER_ENTER)) {
                             pointerSwiping = false;
                             pendingDrag = false;
                             synthClickPending = false;
                             handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_UP, 1, 2);
-                            return true;
+                            if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
+                                return true;
+                            }
                         }
 
                         // Press & Hold / Double-Tap & Hold for Selection or Drag & Drop
@@ -3044,7 +3050,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                         }
                                     } else {
                                         // Honor MagicPad / Android 17 trackpad: avoid phantom right-click synthesized from 20-120ms hover/scroll gaps
-                                        if (timeDiff < 120 && !pointerSwiping) {
+                                        if (timeDiff < 220 && !pointerSwiping) {
                                             conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
                                             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
                                         }
