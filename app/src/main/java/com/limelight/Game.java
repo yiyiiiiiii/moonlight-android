@@ -1929,6 +1929,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         if (androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT ||
                 androidKeyCode == KeyEvent.KEYCODE_CTRL_RIGHT) {
+            if (androidKeyCode == KeyEvent.KEYCODE_CTRL_LEFT && conn != null && grabbedInput) {
+                // Honor MagicPad keyboard: swap Left Ctrl -> Command (VK_LWIN) for Mac streaming
+                if (down) {
+                    modifierFlags |= KeyboardPacket.MODIFIER_META;
+                } else {
+                    modifierFlags &= ~KeyboardPacket.MODIFIER_META;
+                }
+                conn.sendKeyboardInput((short) KeyboardTranslator.VK_LWIN,
+                        down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP,
+                        (byte) modifierFlags, (byte) 0);
+                return true;
+            }
             modifierMask = KeyboardPacket.MODIFIER_CTRL;
         }
         else if (androidKeyCode == KeyEvent.KEYCODE_SHIFT_LEFT ||
@@ -1953,6 +1965,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         else if (androidKeyCode == KeyEvent.KEYCODE_META_LEFT ||
                 androidKeyCode == KeyEvent.KEYCODE_META_RIGHT) {
+            if (androidKeyCode == KeyEvent.KEYCODE_META_LEFT && conn != null && grabbedInput) {
+                // Honor MagicPad keyboard: swap Left Meta -> Control (VK_LCONTROL) for Mac streaming
+                if (down) {
+                    modifierFlags |= KeyboardPacket.MODIFIER_CTRL;
+                } else {
+                    modifierFlags &= ~KeyboardPacket.MODIFIER_CTRL;
+                }
+                conn.sendKeyboardInput((short) KeyboardTranslator.VK_LCONTROL,
+                        down ? KeyboardPacket.KEY_DOWN : KeyboardPacket.KEY_UP,
+                        (byte) modifierFlags, (byte) 0);
+                return true;
+            }
             modifierMask = KeyboardPacket.MODIFIER_META;
         }
         else {
@@ -2051,7 +2075,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             modifier |= KeyboardPacket.MODIFIER_SHIFT;
         }
         if (event.isCtrlPressed()) {
-            modifier |= KeyboardPacket.MODIFIER_CTRL;
+            // Left Ctrl is swapped to Command (Meta); only treat Ctrl as held if Right Ctrl is pressed
+            int metaState = event.getMetaState();
+            if ((metaState & KeyEvent.META_CTRL_LEFT_ON) != 0) {
+                modifier |= KeyboardPacket.MODIFIER_META;
+            }
+            if ((metaState & KeyEvent.META_CTRL_RIGHT_ON) != 0 ||
+                    (metaState & (KeyEvent.META_CTRL_LEFT_ON | KeyEvent.META_CTRL_RIGHT_ON)) == 0) {
+                modifier |= KeyboardPacket.MODIFIER_CTRL;
+            }
         }
         if (event.isAltPressed()) {
             // When Right Alt is remapped to Meta, only treat Alt as held if Left Alt is specifically pressed
@@ -2060,7 +2092,15 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
         if (event.isMetaPressed()) {
-            modifier |= KeyboardPacket.MODIFIER_META;
+            // Left Meta is swapped to Control (Ctrl); only treat Meta as held if Right Meta is pressed
+            int metaState = event.getMetaState();
+            if ((metaState & KeyEvent.META_META_LEFT_ON) != 0) {
+                modifier |= KeyboardPacket.MODIFIER_CTRL;
+            }
+            if ((metaState & KeyEvent.META_META_RIGHT_ON) != 0 ||
+                    (metaState & (KeyEvent.META_META_LEFT_ON | KeyEvent.META_META_RIGHT_ON)) == 0) {
+                modifier |= KeyboardPacket.MODIFIER_META;
+            }
         }
         return modifier;
     }
