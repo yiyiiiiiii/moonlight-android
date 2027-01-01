@@ -2977,11 +2977,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && event.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE) {
                             if (!pointerSwiping) {
                                 pointerSwiping = true;
+                                pendingDrag = false;
+                                synthClickPending = false;
                                 handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_DOWN, 1, 2);
                             }
                             return handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_MOVE, 1, 2);
                         } else if (pointerSwiping && eventAction == MotionEvent.ACTION_UP) {
                             pointerSwiping = false;
+                            pendingDrag = false;
                             synthClickPending = false;
                             handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_UP, 1, 2);
                             return true;
@@ -3040,12 +3043,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
                                         }
                                     } else {
-                                        if (timeDiff < 20) {
+                                        // Honor MagicPad / Android 17 trackpad: avoid phantom right-click synthesized from 20-120ms hover/scroll gaps
+                                        if (timeDiff < 120 && !pointerSwiping) {
                                             conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
                                             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
-                                        } else if (timeDiff < 120) {
-                                            conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT);
-                                            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT);
                                         }
                                     }
                                     if (isDragging) {
