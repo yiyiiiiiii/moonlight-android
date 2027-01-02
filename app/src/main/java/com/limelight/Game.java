@@ -3001,7 +3001,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 eventAction == MotionEvent.ACTION_CANCEL ||
                                 eventAction == MotionEvent.ACTION_DOWN ||
                                 eventAction == MotionEvent.ACTION_HOVER_MOVE ||
-                                eventAction == MotionEvent.ACTION_HOVER_ENTER)) {
+                                eventAction == MotionEvent.ACTION_HOVER_ENTER ||
+                                eventAction == MotionEvent.ACTION_HOVER_EXIT ||
+                                eventAction == MotionEvent.ACTION_BUTTON_PRESS ||
+                                eventAction == MotionEvent.ACTION_BUTTON_RELEASE)) {
                             pointerSwiping = false;
                             pendingDrag = false;
                             synthClickPending = false;
@@ -3041,7 +3044,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                     double tapDelta = Math.hypot(event.getX() - lastTouchDownX, event.getY() - lastTouchDownY);
                                     if (timeDiff < 250 && tapDelta < 40) {
                                         conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                                        conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                                        view.postDelayed(() -> conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT), 25);
                                     }
                                 }
                                 if (isDragging) {
