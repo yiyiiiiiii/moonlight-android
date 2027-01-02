@@ -3014,32 +3014,43 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                     ((TrackpadContext) tc).setSuppressButtons(false);
                                 }
                             }
-                            if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
+                            if ((eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) && changedButtons == 0) {
                                 return true;
                             }
                         }
 
                         // Local cursor mode on Android 17 touchpad:
-                        // Use real ACTION_BUTTON events for clicks/right-clicks/drags, avoid fragile HOVER synthetic clicks/drags.
+                        // Always let button state changes fall through so lastButtonState NEVER gets stuck out of sync.
                         switch (eventAction) {
                             case MotionEvent.ACTION_HOVER_MOVE:
                             case MotionEvent.ACTION_MOVE:
                                 updateMousePosition(view, event);
+                                if (changedButtons != 0) {
+                                    break;
+                                }
                                 return true;
                             case MotionEvent.ACTION_HOVER_EXIT:
                             case MotionEvent.ACTION_HOVER_ENTER:
                                 pendingDrag = false;
                                 synthClickPending = false;
+                                if (changedButtons != 0) {
+                                    break;
+                                }
                                 return true;
                             case MotionEvent.ACTION_DOWN:
+                                updateMousePosition(view, event);
                                 pendingDrag = false;
-                                synthClickPending = (event.getButtonState() == 0);
+                                synthClickPending = (buttonState == 0);
                                 lastTouchDownX = event.getX();
                                 lastTouchDownY = event.getY();
                                 synthTouchDownTime = event.getEventTime();
+                                if (changedButtons != 0) {
+                                    break;
+                                }
                                 return true;
                             case MotionEvent.ACTION_UP:
-                                if (synthClickPending && event.getButtonState() == 0) {
+                                updateMousePosition(view, event);
+                                if (synthClickPending && buttonState == 0 && changedButtons == 0) {
                                     long timeDiff = event.getEventTime() - synthTouchDownTime;
                                     double tapDelta = Math.hypot(event.getX() - lastTouchDownX, event.getY() - lastTouchDownY);
                                     if (timeDiff < 250 && tapDelta < 40) {
@@ -3053,6 +3064,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 }
                                 pendingDrag = false;
                                 synthClickPending = false;
+                                if (changedButtons != 0) {
+                                    break;
+                                }
                                 return true;
                             case MotionEvent.ACTION_CANCEL:
                                 if (isDragging) {
@@ -3061,9 +3075,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 }
                                 pendingDrag = false;
                                 synthClickPending = false;
+                                if (changedButtons != 0) {
+                                    break;
+                                }
                                 return true;
                             case MotionEvent.ACTION_BUTTON_PRESS:
                             case MotionEvent.ACTION_BUTTON_RELEASE:
+                                updateMousePosition(view, event);
                                 pendingDrag = false;
                                 synthClickPending = false;
                                 break;
@@ -3082,6 +3100,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
 
                 if ((changedButtons & MotionEvent.BUTTON_PRIMARY) != 0) {
+                    android.util.Log.i("HonorTP", "LEFT_BTN bs=" + buttonState + " last=" + lastButtonState + " act=" + event.getActionMasked());
                     if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) {
                         conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
                     }
