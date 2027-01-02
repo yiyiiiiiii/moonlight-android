@@ -204,7 +204,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean cursorVisible = false;
     private boolean isPanZoomMode = false;
     private boolean synthClickPending = false;
+    private Runnable pendingTapUpRunnable = null;
     private boolean pointerSwiping = false;
+
+    private synchronized void tpLog(String msg) {
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null) return;
+            java.io.File f = new java.io.File(dir, "honortp.log");
+            boolean append = f.length() < 262144;
+            try (java.io.FileWriter fw = new java.io.FileWriter(f, append)) {
+                fw.write(System.currentTimeMillis() + " " + msg + "\n");
+            }
+        } catch (Throwable ignored) {}
+    }
     private boolean waitingForAllModifiersUp = false;
     private int specialKeyCode = KeyEvent.KEYCODE_UNKNOWN;
     private StreamContainer streamContainer;
@@ -2893,7 +2906,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             boolean hasActionButton = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || (event.getActionButton() != 0);
             // This case is for mice and non-finger touch devices
             if (
-                    eventSource == InputDevice.SOURCE_MOUSE ||
+                    ((eventSource & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) ||
                             ((eventSource & InputDevice.SOURCE_CLASS_POSITION) != 0 && hasActionButton) || // SOURCE_TOUCHPAD
                             (eventSource == InputDevice.SOURCE_MOUSE_RELATIVE ||
                                     (event.getPointerCount() >= 1 &&
@@ -2925,6 +2938,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 // Ignore mouse input if we're not capturing from our input source
                 if (!inputCaptureProvider.isCapturingActive()) {
+                    if (changedButtons != 0 || event.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS) {
+                        tpLog("DROP_INACTIVE src=0x" + Integer.toHexString(eventSource) + " act=" + event.getActionMasked() + " bs=" + buttonState + " last=" + lastButtonState);
+                    }
                     // We return true here because otherwise the events may end up causing
                     // Android to synthesize d-pad events.
                     return true;
@@ -3039,11 +3055,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 return true;
                             case MotionEvent.ACTION_DOWN:
                                 updateMousePosition(view, event);
+                                if (pendingTapUpRunnable != null) {
+                                    view.removeCallbacks(pendingTapUpRunnable);
+                                    pendingTapUpRunnable.run();
+                                    pendingTapUpRunnable = null;
+                                }
                                 pendingDrag = false;
                                 synthClickPending = (buttonState == 0);
                                 lastTouchDownX = event.getX();
                                 lastTouchDownY = event.getY();
                                 synthTouchDownTime = event.getEventTime();
+                                tpLog("DOWN src=0x" + Integer.toHexString(eventSource) + " bs=" + buttonState + " last=" + lastButtonState + " sw=" + pointerSwiping);
                                 if (changedButtons != 0) {
                                     break;
                                 }
@@ -3053,9 +3075,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 if (synthClickPending && buttonState == 0 && changedButtons == 0) {
                                     long timeDiff = event.getEventTime() - synthTouchDownTime;
                                     double tapDelta = Math.hypot(event.getX() - lastTouchDownX, event.getY() - lastTouchDownY);
+                                    tpLog("UP_TAP dt=" + timeDiff + " d=" + Math.round(tapDelta) + " fire=" + (timeDiff < 250 && tapDelta < 40));
                                     if (timeDiff < 250 && tapDelta < 40) {
+                                        if (pendingTapUpRunnable != null) {
+                                            view.removeCallbacks(pendingTapUpRunnable);
+                                            pendingTapUpRunnable.run();
+                                        }
                                         conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
-                                        view.postDelayed(() -> conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT), 25);
+                                        pendingTapUpRunnable = () -> {
+                                            pendingTapUpRunnable = null;
+                                            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
+                                        };
+                                        view.postDelayed(pendingTapUpRunnable, 25);
                                     }
                                 }
                                 if (isDragging) {
@@ -3065,16 +3096,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                                 pendingDrag = false;
                                 synthClickPending = false;
                                 if (changedButtons != 0) {
+                                    tpLog("UP_BTN_SYNC bs=" + buttonState + " last=" + lastButtonState);
                                     break;
                                 }
                                 return true;
                             case MotionEvent.ACTION_CANCEL:
+                                if (pendingTapUpRunnable != null) {
+                                    view.removeCallbacks(pendingTapUpRunnable);
+                                    pendingTapUpRunnable.run();
+                                    pendingTapUpRunnable = null;
+                                }
                                 if (isDragging) {
                                     isDragging = false;
                                     conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT);
                                 }
                                 pendingDrag = false;
                                 synthClickPending = false;
+                                tpLog("CANCEL bs=" + buttonState + " last=" + lastButtonState);
                                 if (changedButtons != 0) {
                                     break;
                                 }
@@ -3082,8 +3120,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                             case MotionEvent.ACTION_BUTTON_PRESS:
                             case MotionEvent.ACTION_BUTTON_RELEASE:
                                 updateMousePosition(view, event);
+                                if (pendingTapUpRunnable != null) {
+                                    view.removeCallbacks(pendingTapUpRunnable);
+                                    pendingTapUpRunnable.run();
+                                    pendingTapUpRunnable = null;
+                                }
                                 pendingDrag = false;
                                 synthClickPending = false;
+                                tpLog("BTN act=" + eventAction + " src=0x" + Integer.toHexString(eventSource) + " bs=" + buttonState + " last=" + lastButtonState + " ch=" + changedButtons);
                                 break;
                             default:
                                 break;
@@ -3100,6 +3144,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
 
                 if ((changedButtons & MotionEvent.BUTTON_PRIMARY) != 0) {
+                    tpLog("SEND_LEFT down=" + ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) + " bs=" + buttonState + " last=" + lastButtonState + " act=" + event.getActionMasked());
                     android.util.Log.i("HonorTP", "LEFT_BTN bs=" + buttonState + " last=" + lastButtonState + " act=" + event.getActionMasked());
                     if ((buttonState & MotionEvent.BUTTON_PRIMARY) != 0) {
                         conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT);
